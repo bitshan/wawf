@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AWF ↔ wAWF | Wrapped Animal Welfare Fund</title>
+<meta name="description" content="Wrap AWF into wAWF — tax-free, V3 compatible. No admin, no owner, fully immutable.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🔄</text></svg>">
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  background: linear-gradient(135deg, #0f0c29, #302b63, #24243e);
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  padding: 20px;
+}
+a { color: #7c6fe0; text-decoration: none; }
+a:hover { text-decoration: underline; }
+
+/* ── Card ── */
+.card {
+  background: rgba(255,255,255,0.05);
+  backdrop-filter: blur(20px);
+  border: 1px solid rgba(255,255,255,0.1);
+  border-radius: 24px;
+  padding: 32px;
+  width: 440px;
+  max-width: 95vw;
+}
+h1 { text-align: center; font-size: 24px; margin-bottom: 6px; }
+.subtitle { text-align: center; color: #aaa; font-size: 13px; margin-bottom: 24px; }
+
+/* ── Balances ── */
+.balance-row {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 12px 16px; background: rgba(255,255,255,0.03);
+  border-radius: 12px; margin-bottom: 8px; font-size: 14px;
+}
+.balance-label { color: #aaa; }
+.balance-val { font-weight: 600; font-family: 'SF Mono', 'Fira Code', monospace; }
+
+/* ── Tabs ── */
+.tab-row { display: flex; gap: 4px; margin: 16px 0; background: rgba(255,255,255,0.03); border-radius: 12px; padding: 4px; }
+.tab { flex: 1; text-align: center; padding: 10px; border-radius: 10px; cursor: pointer; font-size: 14px; font-weight: 500; color: #888; transition: all 0.2s; }
+.tab.active { background: rgba(124,111,224,0.2); color: #fff; }
+.tab:hover:not(.active) { color: #bbb; }
+
+/* ── Input ── */
+.input-group { margin: 16px 0; }
+.input-group label { display: block; font-size: 13px; color: #aaa; margin-bottom: 6px; }
+.input-row { display: flex; gap: 8px; }
+.input-row input {
+  flex: 1; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.15);
+  border-radius: 12px; padding: 14px 16px; color: #fff; font-size: 16px; outline: none;
+  font-family: 'SF Mono', 'Fira Code', monospace;
+}
+.input-row input:focus { border-color: #7c6fe0; }
+.max-btn {
+  background: rgba(124,111,224,0.2); color: #7c6fe0; border: none;
+  border-radius: 12px; padding: 0 16px; cursor: pointer; font-weight: 600; font-size: 13px;
+}
+.max-btn:hover { background: rgba(124,111,224,0.35); }
+.estimate { font-size: 13px; color: #aaa; margin-top: 8px; padding-left: 4px; }
+
+/* ── Buttons ── */
+.btn {
+  width: 100%; padding: 16px; border: none; border-radius: 14px;
+  font-size: 16px; font-weight: 600; cursor: pointer; transition: all 0.2s; margin-top: 16px;
+}
+.btn-wrap { background: linear-gradient(135deg, #7c6fe0, #5a4fcf); color: #fff; }
+.btn-wrap:hover { transform: translateY(-1px); box-shadow: 0 8px 24px rgba(124,111,224,0.3); }
+.btn-unwrap { background: rgba(255,255,255,0.08); color: #ccc; border: 1px solid rgba(255,255,255,0.12); }
+.btn-unwrap:hover { background: rgba(255,255,255,0.12); }
+.btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none !important; box-shadow: none !important; }
+.connect-btn {
+  width: 100%; padding: 16px; border: none; border-radius: 14px;
+  background: linear-gradient(135deg, #7c6fe0, #5a4fcf); color: #fff;
+  font-size: 16px; font-weight: 600; cursor: pointer;
+}
+.connect-btn:hover { box-shadow: 0 8px 24px rgba(124,111,224,0.3); }
+
+/* ── Status ── */
+.status {
+  margin-top: 16px; padding: 12px 16px; border-radius: 12px;
+  font-size: 13px; display: none; word-break: break-all; line-height: 1.5;
+}
+.status.info { display: block; background: rgba(124,111,224,0.15); color: #b0a4f0; }
+.status.success { display: block; background: rgba(46,204,113,0.15); color: #2ecc71; }
+.status.error { display: block; background: rgba(231,76,60,0.15); color: #e74c3c; }
+
+/* ── Info Panel ── */
+.info-panel {
+  margin-top: 20px; width: 440px; max-width: 95vw;
+}
+.info-card {
+  background: rgba(255,255,255,0.03);
+  border: 1px solid rgba(255,255,255,0.06);
+  border-radius: 16px;
+  padding: 24px;
+  margin-top: 12px;
+}
+.info-card h3 { font-size: 15px; margin-bottom: 12px; color: #ddd; }
+.info-card p { font-size: 13px; color: #888; line-height: 1.7; margin-bottom: 8px; }
+.info-card code {
+  background: rgba(255,255,255,0.08); padding: 2px 6px; border-radius: 4px;
+  font-size: 12px; color: #b0a4f0; font-family: 'SF Mono', 'Fira Code', monospace;
+}
+.contract-row {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 8px 0; border-bottom: 1px solid rgba(255,255,255,0.04);
+  font-size: 13px;
+}
+.contract-row:last-child { border-bottom: none; }
+.contract-label { color: #888; }
+.contract-addr { font-family: 'SF Mono', 'Fira Code', monospace; font-size: 12px; }
+.badge {
+  display: inline-block; padding: 2px 8px; border-radius: 6px;
+  font-size: 11px; font-weight: 600;
+}
+.badge-green { background: rgba(46,204,113,0.15); color: #2ecc71; }
+.badge-blue { background: rgba(124,111,224,0.15); color: #7c6fe0; }
+
+.how-step {
+  display: flex; gap: 12px; margin-bottom: 12px; align-items: flex-start;
+}
+.step-num {
+  background: rgba(124,111,224,0.2); color: #7c6fe0;
+  min-width: 28px; height: 28px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 13px; font-weight: 700;
+}
+.step-text { font-size: 13px; color: #aaa; line-height: 1.6; padding-top: 3px; }
+
+.footer-links {
+  text-align: center; margin-top: 24px; padding-bottom: 20px;
+  font-size: 12px; color: #555;
+}
+</style>
+</head>
+<body>
+
+<!-- ═══════ Main Card ═══════ -->
+<div class="card">
+  <h1>🔄 AWF ↔ wAWF</h1>
+  <p class="subtitle">Wrapped Animal Welfare Fund · 无税 · 兼容 Uniswap V3</p>
+
+  <div id="app-connect" style="display:none;">
+    <button class="connect-btn" onclick="connectWallet()">连接钱包</button>
+  </div>
+
+  <div id="app-main" style="display:none;">
+    <div class="balance-row">
+      <span class="balance-label">🐾 AWF 余额</span>
+      <span class="balance-val" id="bal-awf">--</span>
+    </div>
+    <div class="balance-row">
+      <span class="balance-label">📦 wAWF 余额</span>
+      <span class="balance-val" id="bal-wawf">--</span>
+    </div>
+
+    <div class="tab-row">
+      <div class="tab active" id="tab-wrap" onclick="switchTab('wrap')">包装 AWF → wAWF</div>
+      <div class="tab" id="tab-unwrap" onclick="switchTab('unwrap')">解包 wAWF → AWF</div>
+    </div>
+
+    <div class="input-group">
+      <label id="input-label">输入 AWF 数量</label>
+      <div class="input-row">
+        <input type="text" id="amount" placeholder="0.0" oninput="updateEstimate()" autocomplete="off">
+        <button class="max-btn" onclick="setMax()">MAX</button>
+      </div>
+      <div class="estimate" id="estimate"></div>
+    </div>
+
+    <button class="btn btn-wrap" id="action-btn" onclick="doAction()">包装</button>
+  </div>
+
+  <div class="status" id="status"></div>
+</div>
+
+<!-- ═══════ Info Cards ═══════ -->
+<div class="info-panel">
+
+  <!-- How to use -->
+  <div class="info-card">
+    <h3>📖 使用说明</h3>
+    <div class="how-step">
+      <div class="step-num">1</div>
+      <div class="step-text">连接你的钱包（MetaMask / OKX Wallet）</div>
+    </div>
+    <div class="how-step">
+      <div class="step-num">2</div>
+      <div class="step-text"><b>包装</b>：输入 AWF 数量 → 点击「包装」→ 首次需要两次确认（授权 + 包装），之后每次只需一次</div>
+    </div>
+    <div class="how-step">
+      <div class="step-num">3</div>
+      <div class="step-text"><b>解包</b>：切换到「解包」→ 输入 wAWF 数量 → 点击「解包」→ 一次确认</div>
+    </div>
+    <p style="margin-top:8px;">⚠️ AWF 有 2% 转账税。包装时扣 ~2%（AWF → 合约），解包时扣 ~2%（合约 → 你）。wAWF 本身转账无税。</p>
+  </div>
+
+  <!-- Why wAWF -->
+  <div class="info-card">
+    <h3>💡 为什么需要 wAWF？</h3>
+    <p>AWF 有转账税，<b>无法在 Uniswap V3 / PancakeSwap V3 的集中流动性池中使用</b>。wAWF 是 AWF 的无税包装版本，1:1 对应，解决了这个兼容性问题。</p>
+    <p style="margin-top: 8px;">
+      <span class="badge badge-green">✓ 无税</span>&nbsp;
+      <span class="badge badge-green">✓ 兼容 V3</span>&nbsp;
+      <span class="badge badge-blue">✓ 无 Owner</span>&nbsp;
+      <span class="badge badge-blue">✓ 不可升级</span>
+    </p>
+  </div>
+
+  <!-- Contracts -->
+  <div class="info-card">
+    <h3>📋 合约地址（Ethereum Mainnet）</h3>
+    <div class="contract-row">
+      <span class="contract-label">wAWF</span>
+      <span class="contract-addr"><a href="https://etherscan.io/address/0x062d2c4fdf429c71c796d22046bfc7389fa5e8a5" target="_blank">0x062d2c...fa5e8a5</a> <span class="badge badge-green">已验证</span></span>
+    </div>
+    <div class="contract-row">
+      <span class="contract-label">AWF</span>
+      <span class="contract-addr"><a href="https://etherscan.io/address/0x12a77658112Cf42914cB614D13653ed5852DA1e5" target="_blank">0x12a776...DA1e5</a></span>
+    </div>
+    <p style="margin-top: 12px; font-size: 12px; color: #666;">合约无 admin / owner / 升级能力。代码已在 Etherscan 开源验证，任何人可审计。</p>
+  </div>
+
+  <!-- Security -->
+  <div class="info-card">
+    <h3>🔒 安全性</h3>
+    <p>• 基于 <b>OpenZeppelin v5.6.1</b>（行业标准安全库）</p>
+    <p>• <b>ReentrancyGuard</b> 防重入攻击</p>
+    <p>• <b>SafeERC20</b> 安全调用 AWF 的 transfer</p>
+    <p>• <b>Balance-diff</b> 模式处理转账税，铸造数量精确匹配实际到账</p>
+    <p>• 合约核心逻辑 &lt;50 行，2 分钟可完成审计</p>
+  </div>
+</div>
+
+<div class="footer-links">
+  <a href="https://etherscan.io/address/0x062d2c4fdf429c71c796d22046bfc7389fa5e8a5#code" target="_blank">查看合约源码</a>
+  &nbsp;·&nbsp;
+  <a href="https://etherscan.io/address/0x062d2c4fdf429c71c796d22046bfc7389fa5e8a5" target="_blank">Etherscan</a>
+</div>
+
+<!-- ═══════ JavaScript ═══════ -->
+<script>
+const AWF_ADDR  = "0x12a77658112Cf42914cB614D13653ed5852DA1e5";
+const WAWF_ADDR = "0x062d2c4fdf429c71c796d22046bfc7389fa5e8a5";
+const DECIMALS  = 9;
+const MAX_UINT  = "0xffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff";
+
+const ABI = {
+  balanceOf:  "0x70a08231",
+  allowance:  "0xdd62ed3e",
+  approve:    "0x095ea7b3",
+  wrap:       "0xea598cb0",
+  unwrap:     "0xde0e9a3e",
+};
+
+let userAddr;
+let mode = "wrap";
+
+// ── Helpers ──
+function pad(hex) { return hex.replace("0x","").padStart(64,"0"); }
+function toHex(n) { return "0x" + BigInt(n).toString(16); }
+function fromUnits(raw) {
+  const n = Number(BigInt(raw)) / 10**DECIMALS;
+  return n.toLocaleString("en", { maximumFractionDigits: 4 });
+}
+function toUnits(str) {
+  const parts = str.split(".");
+  let whole = parts[0] || "0";
+  let frac = (parts[1] || "").slice(0, DECIMALS).padEnd(DECIMALS, "0");
+  return BigInt(whole) * BigInt(10**DECIMALS) + BigInt(frac);
+}
+
+function setStatus(msg, type) {
+  const el = document.getElementById("status");
+  el.className = "status " + type;
+  el.innerHTML = msg;
+}
+
+// ── Wallet ──
+async function connectWallet() {
+  if (!window.ethereum) { alert("请安装 MetaMask 或 OKX Wallet"); return; }
+  try {
+    const accounts = await window.ethereum.request({ method: "eth_requestAccounts" });
+    userAddr = accounts[0];
+
+    const chainId = await window.ethereum.request({ method: "eth_chainId" });
+    if (chainId !== "0x1") {
+      setStatus("请切换到 Ethereum 主网", "error");
+      try { await window.ethereum.request({ method: "wallet_switchEthereumChain", params: [{ chainId: "0x1" }] }); }
+      catch(e) {}
+    }
+
+    document.getElementById("app-connect").style.display = "none";
+    document.getElementById("app-main").style.display = "block";
+    await refreshBalances();
+  } catch(e) {
+    setStatus("连接失败: " + e.message, "error");
+  }
+}
+
+// ── RPC ──
+async function ethCall(to, data) {
+  return await window.ethereum.request({ method: "eth_call", params: [{ to, data }, "latest"] });
+}
+async function ethSendTx(to, data) {
+  return await window.ethereum.request({ method: "eth_sendTransaction", params: [{ from: userAddr, to, data }] });
+}
+
+// ── Balance ──
+async function refreshBalances() {
+  try {
+    const awfBal = await ethCall(AWF_ADDR, ABI.balanceOf + pad(userAddr));
+    const wawfBal = await ethCall(WAWF_ADDR, ABI.balanceOf + pad(userAddr));
+    document.getElementById("bal-awf").textContent = fromUnits(awfBal) + " AWF";
+    document.getElementById("bal-wawf").textContent = fromUnits(wawfBal) + " wAWF";
+  } catch(e) { console.error("Balance error:", e); }
+}
+
+// ── Tab ──
+function switchTab(t) {
+  mode = t;
+  document.getElementById("tab-wrap").className = "tab" + (t==="wrap" ? " active" : "");
+  document.getElementById("tab-unwrap").className = "tab" + (t==="unwrap" ? " active" : "");
+  document.getElementById("input-label").textContent = t==="wrap" ? "输入 AWF 数量" : "输入 wAWF 数量";
+  document.getElementById("action-btn").textContent = t==="wrap" ? "包装" : "解包";
+  document.getElementById("action-btn").className = "btn " + (t==="wrap" ? "btn-wrap" : "btn-unwrap");
+  document.getElementById("amount").value = "";
+  document.getElementById("estimate").textContent = "";
+}
+
+function setMax() {
+  const el = mode==="wrap" ? document.getElementById("bal-awf") : document.getElementById("bal-wawf");
+  const txt = el.textContent.replace(/[^0-9.]/g, "").replace(/,/g, "");
+  document.getElementById("amount").value = txt;
+  updateEstimate();
+}
+
+function updateEstimate() {
+  const val = parseFloat(document.getElementById("amount").value);
+  const est = document.getElementById("estimate");
+  if (!val || val <= 0) { est.textContent = ""; return; }
+  if (mode === "wrap") {
+    est.textContent = `预计收到 ~${(val*0.98).toLocaleString("en",{maximumFractionDigits:4})} wAWF（扣 2% AWF 转账税）`;
+  } else {
+    est.textContent = `预计收到 ~${(val*0.98).toLocaleString("en",{maximumFractionDigits:4})} AWF（扣 2% AWF 转账税）`;
+  }
+}
+
+// ── Main Action ──
+async function doAction() {
+  const input = document.getElementById("amount").value.replace(/,/g, "");
+  if (!input || parseFloat(input) <= 0) { setStatus("请输入数量", "error"); return; }
+
+  const amount = toUnits(input);
+  const amountHex = pad(toHex(amount));
+  const btn = document.getElementById("action-btn");
+  btn.disabled = true;
+
+  try {
+    if (mode === "wrap") {
+      setStatus("⏳ 检查授权...", "info");
+      const allowance = await ethCall(AWF_ADDR, ABI.allowance + pad(userAddr) + pad(WAWF_ADDR));
+
+      if (BigInt(allowance) < amount) {
+        setStatus("📝 第 1/2 步：授权 AWF → 请在钱包确认...", "info");
+        const approveTx = await ethSendTx(AWF_ADDR, ABI.approve + pad(WAWF_ADDR) + pad(MAX_UINT));
+        setStatus('⏳ 授权交易已发送，等待链上确认... <a href="https://etherscan.io/tx/' + approveTx + '" target="_blank">查看交易</a>', "info");
+        await waitTx(approveTx);
+        setStatus("✅ 授权成功！正在执行包装...", "success");
+      }
+
+      setStatus("📦 第 2/2 步：包装 AWF → wAWF → 请在钱包确认...", "info");
+      const wrapTx = await ethSendTx(WAWF_ADDR, ABI.wrap + amountHex);
+      setStatus('⏳ 包装交易已发送，等待链上确认... <a href="https://etherscan.io/tx/' + wrapTx + '" target="_blank">查看交易</a>', "info");
+      await waitTx(wrapTx);
+      setStatus('✅ 包装成功！<a href="https://etherscan.io/tx/' + wrapTx + '" target="_blank">查看交易</a>', "success");
+
+    } else {
+      setStatus("📦 解包 wAWF → AWF → 请在钱包确认...", "info");
+      const unwrapTx = await ethSendTx(WAWF_ADDR, ABI.unwrap + amountHex);
+      setStatus('⏳ 解包交易已发送，等待链上确认... <a href="https://etherscan.io/tx/' + unwrapTx + '" target="_blank">查看交易</a>', "info");
+      await waitTx(unwrapTx);
+      setStatus('✅ 解包成功！<a href="https://etherscan.io/tx/' + unwrapTx + '" target="_blank">查看交易</a>', "success");
+    }
+
+    await refreshBalances();
+    document.getElementById("amount").value = "";
+    document.getElementById("estimate").textContent = "";
+
+  } catch(e) {
+    if (e.code === 4001) { setStatus("已取消", "error"); }
+    else { setStatus("❌ 失败: " + (e.message || e), "error"); }
+  }
+  btn.disabled = false;
+}
+
+async function waitTx(hash) {
+  while (true) {
+    const receipt = await window.ethereum.request({ method: "eth_getTransactionReceipt", params: [hash] });
+    if (receipt) {
+      if (receipt.status === "0x1") return;
+      throw new Error("交易失败 (reverted)");
+    }
+    await new Promise(r => setTimeout(r, 3000));
+  }
+}
+
+// ── Init ──
+function getProvider() {
+  if (window.okxwallet) return window.okxwallet;
+  if (window.ethereum) return window.ethereum;
+  return null;
+}
+
+window.addEventListener("load", () => {
+  let tries = 0;
+  function tryInit() {
+    const p = getProvider();
+    if (p) {
+      window.ethereum = p;
+      document.getElementById("app-connect").style.display = "block";
+      p.request({ method: "eth_accounts" }).then(accounts => {
+        if (accounts.length > 0) { connectWallet(); }
+      });
+      p.on && p.on("accountsChanged", () => location.reload());
+      p.on && p.on("chainChanged", () => location.reload());
+    } else if (tries < 10) {
+      tries++;
+      setTimeout(tryInit, 500);
+    } else {
+      setStatus("未检测到钱包。请安装 <a href='https://metamask.io' target='_blank'>MetaMask</a> 或 <a href='https://www.okx.com/web3' target='_blank'>OKX Wallet</a>，并使用 https:// 访问本页面。", "error");
+      document.getElementById("status").style.display = "block";
+    }
+  }
+  tryInit();
+});
+</script>
+
+</body>
+</html>
